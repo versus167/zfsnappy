@@ -34,5 +34,5 @@ options:
   --dryrun              Trockentest ohne Veränderung am System (default: False)
   --without-root        zfsnappy wird nicht auf den root des übergebenen Filesystems angewendet (default: False)
   -t TOUCHFILE, --touchfile TOUCHFILE
-                        Dieses File erhält einen 'Touch', wenn alles ohne Fehler durchging. (default: None)
+                        Dieses File erhält einen 'Touch', wenn alles ohne Fehler durchging und kein Snapshot wegen Platzmangel ausfiel. (default: None)
 ```

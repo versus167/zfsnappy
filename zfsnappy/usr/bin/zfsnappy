@@ -5,6 +5,7 @@ Created on 10.12.2016
 
 @author: volker.suess
 
+2026.44 - 2026-12-29 - Kein Snapshot wegen Platzmangel (-m/-s): Warnung im Log und das Touchfile wird nicht gesetzt - vs.
 2025.43 - 2025-08-19 - check ob lxc oder qm vorhanden (falls option gesetzt) bevor run - vs.
 2024.42 - 2024-10-10 - promox: templates bekommen keine snapshots - vs.
 2024.41 - 2024-06-09 - Vermeidet pytz - vs.
@@ -65,7 +66,7 @@ PATH=/usr/bin:/bin:/sbin
 
 
 APPNAME='zfsnappy'
-VERSION='2025.43 2025-08-19'
+VERSION='2026.44 2026-12-29'
 LOGNAME=APPNAME
 
 import subprocess, shlex
@@ -207,7 +208,7 @@ class zfsnappy(object):
         parser.add_argument('--without-root',dest='withoutroot',
                             help="zfsnappy wird nicht auf den root des übergebenen Filesystems angewendet",action="store_true")
         parser.add_argument('-t','--touchfile',dest='touchfile',
-                            help="Dieses File erhält einen 'Touch', wenn alles ohne Fehler durchging.",required=False)
+                            help="Dieses File erhält einen 'Touch', wenn alles ohne Fehler durchging und kein Snapshot wegen Platzmangel ausfiel.",required=False)
         parser.add_argument('--check_lxc',required=False,default=None,type=str,dest="check_lxc",help="Nur wenn es diesen Container auf diesem Proxmox gibt, läuft das Script weiter.")
         parser.add_argument('--check_qm',required=False,default=None,type=str,dest="check_qm",help="Nur wenn es diese VM auf diesem Proxmox gibt, läuft das Script weiter.")
         self.ns = parser.parse_args(sys.argv[1:])
@@ -245,11 +246,9 @@ class zfs_dataset(object):
         
         if self.ns.dm == 3:
             self.snapcount = 0
-            # Hier wird nur gecheckt, ob genug Platz ist und der Snapshot gesetzt
-            if self.checkminfree(True):
-                self.takesnapshot()
-            else:
-                self.log.info(f'{self.fsys}: Kein Snapshot erstellt, da nicht genügend Platz auf dem Dataset.')
+            # Hier wird nur der Snapshot gesetzt - ob genug Platz ist, prüft takesnapshot
+            self.checkminfree(True)
+            self.takesnapshot()
             return
         self.get_snaplist()
         self.log.debug(self.snaplist)
@@ -431,7 +430,7 @@ class zfs_dataset(object):
                 return True
     
     def takesnapshot(self):
-        
+        global touch
         if self.ns.recursion_new == "zfs":
             add_r = "-r" 
         else:
@@ -456,6 +455,9 @@ class zfs_dataset(object):
                     self.log.info("Abbruch, da Snapshot nicht erstellt werden konnte!")
                     exit()
                 self.snapcount += 1
+        else:
+            self.log.warning(f'{self.fsys}: Kein Snapshot erstellt, da nicht genügend Platz auf dem Dataset (-m {self.ns.minfree}, -s {self.ns.freespace}). Touchfile wird nicht gesetzt.')
+            touch = False
     
 class pct_dataset(zfs_dataset):
     ''' Hier werden die Proxmox Container behandelt. Auf ein paar Funktionen der zfsdatasets
